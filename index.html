@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Tell Me a Joke App</title>
+    <!-- Load Tone.js for sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Load Inter font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;600;800&display=swap" rel="stylesheet">
+    <style>
+        /*
+        ------------------------------------------
+        BASE STYLES & NEON BACKGROUND
+        ------------------------------------------
+        */
+        :root {
+            --neon-pink: #ff00c3;
+            --neon-blue: #00eaff;
+            --dark-bg: #110022;
+            --card-color: rgba(255, 255, 255, 0.05);
+            --card-border: rgba(255, 255, 255, 0.2);
+            --button-shadow: 0 0 15px var(--neon-blue), 0 0 30px var(--neon-pink);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, var(--dark-bg) 0%, #080011 100%);
+            color: #e0e0e0;
+            overflow: hidden;
+            perspective: 1000px; /* Essential for 3D effects */
+        }
+
+        /*
+        ------------------------------------------
+        CONTAINER & PARALLAX EFFECT
+        ------------------------------------------
+        */
+        .app-container {
+            text-align: center;
+            max-width: 90vw;
+            width: 500px;
+            padding: 20px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out; /* For subtle parallax */
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #fff;
+            margin-bottom: 30px;
+            text-shadow: 0 0 5px var(--neon-blue);
+        }
+
+        /*
+        ------------------------------------------
+        3D CARD (GLASSSMORPHISM)
+        ------------------------------------------
+        */
+        .joke-card-container {
+            width: 100%;
+            height: 250px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); /* Smooth, bouncy flip */
+            box-shadow: var(--button-shadow);
+            border-radius: 20px;
+            margin-bottom: 25px;
+        }
+
+        .joke-card-container.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .joke-card {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            backface-visibility: hidden; /* Hide the back when facing away */
+            border-radius: 20px;
+            background: var(--card-color);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .joke-card-back {
+            transform: rotateY(180deg);
+            padding: 30px;
+        }
+
+        .joke-content {
+            font-size: 1.15rem;
+            font-weight: 600;
+            text-shadow: 0 0 3px rgba(0, 234, 255, 0.5);
+            line-height: 1.6;
+            transition: opacity 0.3s;
+            color: #fff;
+        }
+
+        .joke-setup {
+            margin-bottom: 15px;
+        }
+
+        .joke-delivery {
+            font-style: italic;
+            color: var(--neon-pink);
+            margin-top: 10px;
+        }
+
+        /* Loading Spinner */
+        .loading-spinner {
+            border: 4px solid var(--neon-blue);
+            border-top: 4px solid var(--neon-pink);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /*
+        ------------------------------------------
+        BUTTONS & CONTROLS
+        ------------------------------------------
+        */
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .btn {
+            background: linear-gradient(90deg, var(--neon-blue) 0%, var(--neon-pink) 100%);
+            color: var(--dark-bg);
+            border: none;
+            padding: 12px 25px;
+            border-radius: 10px;
+            font-weight: 800;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            position: relative;
+            transform: translateZ(5px); /* Add depth */
+        }
+
+        .btn:hover {
+            box-shadow: var(--button-shadow);
+            transform: translateZ(10px) scale(1.05); /* Glow and lift */
+        }
+
+        .btn:active {
+            transform: translateZ(0px) scale(0.95);
+            box-shadow: 0 0 5px var(--neon-blue);
+        }
+
+        .copy-btn {
+            background: none;
+            border: 2px solid var(--neon-blue);
+            color: var(--neon-blue);
+            padding: 8px 15px;
+            font-weight: 600;
+        }
+        .copy-btn:hover {
+            background: rgba(0, 234, 255, 0.1);
+        }
+
+        /*
+        ------------------------------------------
+        MESSAGES & PARTICLES
+        ------------------------------------------
+        */
+        #messageBox {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: var(--neon-blue);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid var(--neon-blue);
+            box-shadow: 0 0 10px var(--neon-blue);
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        #messageBox.show {
+            opacity: 1;
+        }
+
+        /* Simple Particle/Confetti Effect */
+        .particle {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            background: var(--neon-pink);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 500;
+            animation: explode 0.8s forwards;
+            box-shadow: 0 0 5px #fff;
+        }
+
+        @keyframes explode {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: translateY(-50px) scale(0); }
+        }
+
+        /*
+        ------------------------------------------
+        RESPONSIVENESS
+        ------------------------------------------
+        */
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 1.5rem;
+            }
+            .joke-card-container {
+                height: 300px;
+            }
+            .joke-content {
+                font-size: 1rem;
+            }
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container" id="appContainer">
+        <h1>😂 Tell Me a Neon Joke</h1>
+
+        <div class="joke-card-container" id="jokeCardContainer">
+            <!-- Card Front (Initial State) -->
+            <div class="joke-card joke-card-front" id="jokeCardFront">
+                <div class="joke-content">
+                    Click the button below to get a funny joke!
+                </div>
+            </div>
+
+            <!-- Card Back (Joke Display) -->
+            <div class="joke-card joke-card-back" id="jokeCardBack">
+                <div class="joke-content">
+                    <div id="jokeSetup" class="joke-setup"></div>
+                    <div id="jokeDelivery" class="joke-delivery"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingIndicator" style="display: none; margin-bottom: 25px; height: 50px;">
+            <div class="loading-spinner"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="jokeButton">Tell Me a Joke</button>
+            <button class="btn copy-btn" id="copyButton" style="display: none;">Copy Joke</button>
+        </div>
+    </div>
+
+    <!-- Custom Message Box for Notifications -->
+    <div id="messageBox"></div>
+
+    <script>
+        // DOM Elements
+        const jokeButton = document.getElementById('jokeButton');
+        const copyButton = document.getElementById('copyButton');
+        const jokeCardContainer = document.getElementById('jokeCardContainer');
+        const jokeCardFront = document.getElementById('jokeCardFront');
+        const jokeCardBack = document.getElementById('jokeCardBack');
+        const jokeSetupEl = document.getElementById('jokeSetup');
+        const jokeDeliveryEl = document.getElementById('jokeDelivery');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const appContainer = document.getElementById('appContainer');
+        const messageBox = document.getElementById('messageBox');
+
+        // Configuration
+        const JOKE_API_URL = 'https://v2.jokeapi.dev/joke/Any?blacklistFlags=nsfw,religious,political,racist,sexist,explicit&amount=1';
+        let currentJoke = null;
+
+        /*
+        ------------------------------------------
+        UTILITY FUNCTIONS
+        ------------------------------------------
+        */
+
+        /**
+         * Simulates a subtle card flip sound using Tone.js.
+         */
+        const playCardFlipSound = () => {
+            try {
+                // Initialize a synth (MonoSynth is light and quick)
+                const synth = new Tone.MonoSynth({
+                    oscillator: { type: "square" },
+                    envelope: {
+                        attack: 0.005,
+                        decay: 0.1,
+                        sustain: 0,
+                        release: 0.05,
+                    },
+                    filter: {
+                        Q: 6,
+                        type: "lowpass",
+                        rolloff: -24
+                    },
+                    filterEnvelope: {
+                        attack: 0.05,
+                        decay: 0.1,
+                        sustain: 0.5,
+                        release: 2,
+                        baseFrequency: 200,
+                        octaves: 7,
+                        exponent: 2
+                    }
+                }).toDestination();
+
+                // Play a quick, high-pitched note
+                synth.triggerAttackRelease("C6", "8n");
+            } catch (error) {
+                console.warn("Audio Context error:", error);
+            }
+        };
+
+        /**
+         * Displays a temporary notification message.
+         * @param {string} msg The message to display.
+         * @param {boolean} isError If true, styles the message as an error.
+         */
+        const showMessage = (msg, isError = false) => {
+            messageBox.textContent = msg;
+            messageBox.style.color = isError ? 'var(--neon-pink)' : 'var(--neon-blue)';
+            messageBox.style.borderColor = isError ? 'var(--neon-pink)' : 'var(--neon-blue)';
+            messageBox.classList.add('show');
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, 3000);
+        };
+
+        /**
+         * Creates a temporary particle effect around the card container.
+         */
+        const createParticles = () => {
+            const rect = jokeCardContainer.getBoundingClientRect();
+            const count = 10;
+            for (let i = 0; i < count; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                const x = rect.left + rect.width / 2 + (Math.random() - 0.5) * rect.width;
+                const y = rect.top + rect.height / 2 + (Math.random() - 0.5) * rect.height;
+
+                // Set initial position and random velocity for explosion effect
+                particle.style.left = `${x}px`;
+                particle.style.top = `${y}px`;
+                particle.style.animationDelay = `${i * 0.05}s`;
+                appContainer.appendChild(particle);
+
+                // Clean up particle after animation ends
+                setTimeout(() => particle.remove(), 1000);
+            }
+        };
+
+        /*
+        ------------------------------------------
+        API & JOKE LOGIC
+        ------------------------------------------
+        */
+
+        /**
+         * Fetches a random joke from the API.
+         */
+        const fetchJoke = async () => {
+            jokeButton.disabled = true;
+            copyButton.style.display = 'none';
+            loadingIndicator.style.display = 'flex';
+            jokeCardContainer.classList.remove('flipped');
+            
+            // Clear previous joke content immediately
+            jokeSetupEl.textContent = '...';
+            jokeDeliveryEl.textContent = '';
+            jokeCardFront.querySelector('.joke-content').textContent = 'Fetching joke...';
+
+            // Wait for 3D flip animation to complete before fetching for better UX
+            setTimeout(async () => {
+                try {
+                    const response = await fetch(JOKE_API_URL);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    const data = await response.json();
+                    currentJoke = data;
+                    displayJoke(data);
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    showMessage('Oops! Failed to load a joke. Please try again.', true);
+                    jokeCardFront.querySelector('.joke-content').textContent = 'Error loading joke!';
+                    loadingIndicator.style.display = 'none';
+                    jokeButton.disabled = false;
+                }
+            }, 600); // 600ms matches the card flip transition time
+        };
+
+        /**
+         * Populates the card with joke content and triggers the flip.
+         * @param {object} jokeData The joke object from the API.
+         */
+        const displayJoke = (jokeData) => {
+            loadingIndicator.style.display = 'none';
+            
+            if (jokeData.type === 'single') {
+                jokeSetupEl.textContent = jokeData.joke;
+                jokeDeliveryEl.textContent = ''; // Ensure delivery is clear
+            } else if (jokeData.type === 'twopart') {
+                jokeSetupEl.textContent = jokeData.setup;
+                jokeDeliveryEl.textContent = jokeData.delivery;
+            } else if (jokeData.error) {
+                jokeSetupEl.textContent = 'API Error: No joke found.';
+                jokeDeliveryEl.textContent = '';
+                showMessage('API returned an error.', true);
+                jokeCardContainer.classList.remove('flipped');
+                return;
+            }
+
+            // Immediately show the new content on the back face
+            // Then flip the card after a short delay
+            setTimeout(() => {
+                jokeCardContainer.classList.add('flipped');
+                jokeButton.disabled = false;
+                copyButton.style.display = 'inline-block';
+                playCardFlipSound();
+                createParticles();
+            }, 100);
+        };
+
+        /**
+         * Copies the current joke text to the clipboard.
+         */
+        const copyToClipboard = () => {
+            if (!currentJoke) {
+                showMessage("No joke to copy!", true);
+                return;
+            }
+
+            let jokeText;
+            if (currentJoke.type === 'single') {
+                jokeText = currentJoke.joke;
+            } else if (currentJoke.type === 'twopart') {
+                jokeText = `${currentJoke.setup}\n...${currentJoke.delivery}`;
+            }
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = jokeText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showMessage('Joke copied to clipboard!');
+        };
+        
+        /*
+        ------------------------------------------
+        INTERACTION & EVENTS (PARALLAX)
+        ------------------------------------------
+        */
+
+        /**
+         * Handles the subtle 3D parallax effect on mouse movement.
+         * @param {MouseEvent} e The mouse event object.
+         */
+        const handleParallax = (e) => {
+            const x = (window.innerWidth / 2 - e.clientX) / 40;
+            const y = (window.innerHeight / 2 - e.clientY) / 40;
+            
+            // Rotate container for 3D depth effect
+            appContainer.style.transform = `rotateY(${x / 5}deg) rotateX(${-y / 5}deg) translateZ(0)`;
+            
+            // Move card slightly for depth contrast
+            jokeCardContainer.style.transform = `rotateY(${jokeCardContainer.classList.contains('flipped') ? 180 : 0}deg) translateZ(${-x}px)`;
+        };
+
+        /*
+        ------------------------------------------
+        INITIALIZATION
+        ------------------------------------------
+        */
+        jokeButton.addEventListener('click', fetchJoke);
+        copyButton.addEventListener('click', copyToClipboard);
+        document.addEventListener('mousemove', handleParallax);
+
+        // Initial content for the front card
+        window.onload = () => {
+            jokeCardFront.querySelector('.joke-content').textContent = 'Ready for a laugh?';
+        };
+
+    </script>
+</body>
+</html>
